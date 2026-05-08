@@ -18,15 +18,14 @@ from processor import process_file, rows_to_csv, OUTPUT_COLUMNS
 # Page config
 # ---------------------------------------------------------------------------
 st.set_page_config(
-    page_title="Clean Pricing Generator",
-    page_icon="💰",
+    page_title="DTX Pricing Generator",
     layout="wide",
 )
 
 # ---------------------------------------------------------------------------
 # Header
 # ---------------------------------------------------------------------------
-st.title("💰 Clean Pricing Generator")
+st.title("DTX Pricing Generator")
 st.markdown(
     "Upload a **ROOT pricing Excel file** to automatically generate the "
     "**Clean Pricing CSV** — ready to import."
