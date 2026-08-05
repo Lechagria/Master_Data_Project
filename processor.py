@@ -1,57 +1,3 @@
-"""
-processor.py
-------------
-Core logic for reading a ROOT pricing Excel file and generating
-the Clean Pricing output rows.
-
-ROOT file structure (per valid sheet):
-  - Column A (idx 1): category code ('mu', 'sk', etc.) — may be blank in some files
-  - Column B (idx 2): SKU
-  - Column C (idx 3): DESCRIPTION
-  - Column D (idx 4): RETAIL
-  - Column E (idx 5): MP Regular
-  - Column F (idx 6): Discounted MP        ← key source column
-  - Column G (idx 7): VIP Regular
-  - Column H (idx 8): TAXABLE              (formula = F)
-  - Column I (idx 9): Discounted VIP       ← key source column
-  - Column J (idx 10): TAXABLE VIP         (formula = I)
-  - Column K (idx 11): PV                  ← key source column
-  - Column L (idx 12): CV                  ← key source column
-  - Column M (idx 13): P#5 VIP             (formula = I - H = VIP - MP)
-  - Column N (idx 14): P#7 MP              (formula = O = J = I)
-  - Column O (idx 15): P#7 VIP             (formula = J = I)
-  - Column P (idx 16): P#8 MP              (formula = F)
-  - Column Q (idx 17): P#8 VIP             (formula = I)
-  - Column R (idx 18): P#9 MP              (formula = P = F)
-  - Column S (idx 19): P#9 VIP             (formula = Q = I)
-  - Column T (idx 20): SKU CREATED
-
-Clean Pricing output columns:
-  Item-Code | Country-Code | Price-Level | Price-1 … Price-9
-
-Price-Level 1 (MP):
-  Price-1 = Discounted MP (F)
-  Price-2 = PV (K) — rounded
-  Price-3 = TAXABLE = Discounted MP (F)
-  Price-4 = CV (L)
-  Price-5 = 0 (always)
-  Price-6 = 0 (always)
-  Price-7 = P#7 VIP = Discounted VIP (I)
-  Price-8 = P#8 MP  = Discounted MP  (F)
-  Price-9 = P#9 MP  = Discounted MP  (F)
-
-Price-Level 3 (VIP):
-  Price-1 = Discounted VIP (I)
-  Price-2 = PV (K) — rounded
-  Price-3 = TAXABLE VIP = Discounted VIP (I)
-  Price-4 = CV (L)
-  Price-5 = P#5 VIP = Discounted VIP - Discounted MP (I - F)
-  Price-6 = 0 (always)
-  Price-7 = P#7 VIP = Discounted VIP (I)
-  Price-8 = P#8 VIP = Discounted VIP (I)
-  Price-9 = P#9 VIP = Discounted VIP (I)
-"""
-
 import io
 import csv
 from openpyxl import load_workbook
@@ -73,6 +19,38 @@ COUNTRY_MAP = {
     'CA':  'CAN',
     'AU':  'AUS',
     'EU':  'EUR',
+    'GB':  'GBR',
+    'GBR': 'GBR',
+    'PL':  'POL',
+    'POL': 'POL',
+    'IE':  'IRL',
+    'IRL': 'IRL',
+    'LT':  'LTU',
+    'LTU': 'LTU',
+    'ES':  'ESP',
+    'ESP': 'ESP',
+    'FR':  'FRA',
+    'FRA': 'FRA',
+    'BE':  'BE',
+    'DE':  'DEU',
+    'DEU': 'DEU',
+    'CH':  'CHE',
+    'CHE': 'CHE',
+}
+
+# Country specific divisor values for Taxable calculations
+TAXABLE_RATES = {
+    'GBR': 1.2,
+    'POL': 1.23,
+    'IRL': 1.23,
+    'LTU': 1.21,
+    'ESP': 1.21,
+    'FRA': 1.2,
+    'ITA': 1.22,
+    'BE':  1.21,
+    'DEU': 1.19,
+    'AUT': 1.2,
+    'CHE': 1.08,
 }
 
 OUTPUT_COLUMNS = [
@@ -175,30 +153,39 @@ def _build_price_rows(row, country_code, item_code=''):
     rcv  = _round_price(cv)
     rp5  = _round_price(disc_vip - disc_mp)
 
+    # Calculate Taxable rates based on country divisor
+    taxable_rate = TAXABLE_RATES.get(country_code)
+    if taxable_rate:
+        taxable_mp = round(disc_mp / taxable_rate, 2)
+        taxable_vip = round(disc_vip / taxable_rate, 2)
+    else:
+        taxable_mp = rmp
+        taxable_vip = rvip
+
     mp_row = [
         item_code, country_code, 1,
-        rmp,   # Price-1: Discounted MP
-        rpv,   # Price-2: PV
-        rmp,   # Price-3: TAXABLE = Discounted MP
-        rcv,   # Price-4: CV
-        0,     # Price-5: always 0
-        0,     # Price-6: always 0
-        rvip,  # Price-7: P#7 MP → P#7 VIP → Discounted VIP
-        rmp,   # Price-8: P#8 MP → Discounted MP
-        rmp,   # Price-9: P#9 MP → Discounted MP
+        rmp,         # Price-1: Discounted MP
+        rpv,         # Price-2: PV
+        taxable_mp,  # Price-3: TAXABLE
+        rcv,         # Price-4: CV
+        0,           # Price-5: always 0
+        0,           # Price-6: always 0
+        rvip,        # Price-7: P#7 MP → P#7 VIP → Discounted VIP
+        rmp,         # Price-8: P#8 MP → Discounted MP
+        rmp,         # Price-9: P#9 MP → Discounted MP
     ]
 
     vip_row = [
         item_code, country_code, 3,
-        rvip,  # Price-1: Discounted VIP
-        rpv,   # Price-2: PV
-        rvip,  # Price-3: TAXABLE VIP = Discounted VIP
-        rcv,   # Price-4: CV
-        rp5,   # Price-5: P#5 VIP = Discounted VIP - Discounted MP
-        0,     # Price-6: always 0
-        rvip,  # Price-7: P#7 VIP → Discounted VIP
-        rvip,  # Price-8: P#8 VIP → Discounted VIP
-        rvip,  # Price-9: P#9 VIP → Discounted VIP
+        rvip,        # Price-1: Discounted VIP
+        rpv,         # Price-2: PV
+        taxable_vip, # Price-3: TAXABLE VIP
+        rcv,         # Price-4: CV
+        rp5,         # Price-5: P#5 VIP = Discounted VIP - Discounted MP
+        0,           # Price-6: always 0
+        rvip,        # Price-7: P#7 VIP → Discounted VIP
+        rvip,        # Price-8: P#8 VIP → Discounted VIP
+        rvip,        # Price-9: P#9 VIP → Discounted VIP
     ]
 
     return mp_row, vip_row
