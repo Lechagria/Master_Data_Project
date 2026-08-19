@@ -152,13 +152,13 @@ def _build_price_rows(row, country_code, item_code=''):
     rvip = _round_price(disc_vip)
     rpv  = _round_price(pv)
     rcv  = _round_price(cv)
-    rp5  = _round_price(tax_vip - tax_mp)
+    rp5  = (tax_vip - tax_mp)
 
     # Calculate Taxable rates based on country divisor
     taxable_rate = TAXABLE_RATES.get(country_code)
     if taxable_rate:
-        taxable_mp = (disc_mp / taxable_rate, 2)
-        taxable_vip = (disc_vip / taxable_rate, 2)
+        taxable_mp = round(disc_mp / taxable_rate, 2)
+        taxable_vip = round(disc_vip / taxable_rate, 2)
     else:
         taxable_mp = rmp
         taxable_vip = rvip
