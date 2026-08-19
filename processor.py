@@ -32,7 +32,6 @@ COUNTRY_MAP = {
     'FR':  'FRA',
     'FRA': 'FRA',
     'BE':  'BE',
-    'DE':  'DEU',
     'DEU': 'DEU',
     'CH':  'CHE',
     'CHE': 'CHE',
@@ -146,12 +145,14 @@ def _build_price_rows(row, country_code, item_code=''):
     disc_vip = _to_float(row[8])   # col I
     pv       = _to_float(row[10])  # col K
     cv       = _to_float(row[11])  # col L
+    tax_mp   = _to_float(row[7])  # col H
+    tax_vip   = _to_float(row[9])  # col j
 
     rmp  = _round_price(disc_mp)
     rvip = _round_price(disc_vip)
     rpv  = _round_price(pv)
     rcv  = _round_price(cv)
-    rp5  = _round_price(disc_vip - disc_mp)
+    rp5  = _round_price(tax_vip - tax_mp)
 
     # Calculate Taxable rates based on country divisor
     taxable_rate = TAXABLE_RATES.get(country_code)
